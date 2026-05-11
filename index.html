@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enterprise開発: Repository分離とRelease運用</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css" id="theme">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css">
+  <style>
+    :root {
+      --jp-font: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, system-ui, sans-serif;
+    }
+    .reveal { font-family: var(--jp-font); }
+    .reveal h1, .reveal h2, .reveal h3, .reveal h4 { font-family: var(--jp-font); font-weight: 700; letter-spacing: .02em; text-transform: none; }
+    .reveal h1 { font-size: 1.9em; line-height: 1.3; }
+    .reveal h2 { font-size: 1.5em; color: #1a1a2e; }
+    .reveal h3 { font-size: 1.15em; }
+    .reveal section { text-align: left; }
+    .reveal .slide-center { text-align: center; }
+    .reveal ul, .reveal ol { display: block; margin-left: 1.1em; }
+    .reveal li { margin: .35em 0; line-height: 1.45; }
+    .reveal li li { font-size: .92em; }
+    .reveal .muted { color: #6b7280; }
+    .reveal .accent { color: #2563eb; font-weight: 700; }
+    .reveal .danger { color: #dc2626; font-weight: 700; }
+    .reveal .ok { color: #059669; font-weight: 700; }
+    .reveal .tag {
+      display: inline-block; padding: .12em .6em; border-radius: 999px;
+      font-size: .55em; vertical-align: middle; margin-left: .5em; font-weight: 700;
+    }
+    .reveal .tag.dev { background: #dbeafe; color: #1d4ed8; }
+    .reveal .tag.prod { background: #fef3c7; color: #b45309; }
+    .reveal .tag.rc { background: #f5d0fe; color: #a21caf; }
+    .reveal pre { width: 100%; box-shadow: none; font-size: .5em; }
+    .reveal pre code { padding: 14px 18px; border-radius: 8px; max-height: none; }
+    .reveal .ascii {
+      background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 16px 20px;
+      font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: .52em; line-height: 1.5;
+      white-space: pre; overflow-x: auto;
+    }
+    .reveal .ascii.lg { font-size: .62em; }
+    .reveal .ascii .c-main { color: #93c5fd; font-weight: 700; }
+    .reveal .ascii .c-staging { color: #fcd34d; font-weight: 700; }
+    .reveal .ascii .c-feat { color: #86efac; }
+    .reveal .ascii .c-rel { color: #f0abfc; font-weight: 700; }
+    .reveal .ascii .c-cmt { color: #64748b; }
+    .reveal .ascii .c-prodrepo { color: #fdba74; font-weight: 700; }
+    .reveal .cols { display: flex; gap: 28px; align-items: flex-start; }
+    .reveal .cols > div { flex: 1; min-width: 0; }
+    .reveal .card {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px;
+      font-size: .82em;
+    }
+    .reveal .card.main { border-top: 5px solid #2563eb; }
+    .reveal .card.staging { border-top: 5px solid #d97706; }
+    .reveal .card.rc { border-top: 5px solid #a21caf; }
+    .reveal .card.ok { border-top: 5px solid #16a34a; }
+    .reveal .card h3 { margin: 0 0 .4em; font-size: 1.05em; }
+    .reveal .card code { font-size: .92em; }
+    .reveal .lead { font-size: 1.15em; }
+    .reveal .big-quote {
+      background: #f1f5f9; border-left: 6px solid #2563eb; padding: 14px 22px; border-radius: 0 10px 10px 0;
+      font-size: 1.1em; font-weight: 600;
+    }
+    .reveal .big-quote.danger { border-left-color: #dc2626; }
+    .reveal .pill {
+      display: inline-block; background: #1e293b; color: #fff; border-radius: 8px;
+      padding: 6px 14px; font-family: Menlo, Consolas, monospace; font-size: .7em; margin: 4px 6px 4px 0;
+    }
+    .reveal .footnote { font-size: .55em; color: #94a3b8; margin-top: .8em; }
+    .reveal .toc-list { columns: 2; column-gap: 40px; font-size: .85em; }
+    .reveal .toc-list li { break-inside: avoid; }
+    .reveal section.title-slide h1 { color: #0f172a; }
+    .reveal .kicker { font-size: .7em; letter-spacing: .25em; color: #2563eb; font-weight: 700; }
+    .reveal .num-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 1.5em; height: 1.5em; border-radius: 999px; background: #2563eb; color: #fff;
+      font-size: .8em; margin-right: .4em;
+    }
+    .reveal .num-badge.d { background: #dc2626; }
+    .reveal .repo-label {
+      display: inline-block; font-size: .6em; font-weight: 700; letter-spacing: .15em;
+      padding: 2px 10px; border-radius: 6px; margin-bottom: 8px;
+    }
+    .reveal .repo-label.dev { background: #dbeafe; color: #1d4ed8; }
+    .reveal .repo-label.prod { background: #ffedd5; color: #c2410c; }
+  </style>
+</head>
+<body>
+<div class="reveal">
+  <div class="slides">
+
+    <!-- 1. タイトル -->
+    <section class="title-slide slide-center" data-background-color="#ffffff">
+      <p class="kicker">ENTERPRISE GIT / REPOSITORY &amp; RELEASE</p>
+      <h1>Enterprise開発における<br>Repository分離とRelease運用</h1>
+      <h3 class="muted">― branch管理より「昇格管理」で考える</h3>
+      <p class="footnote">同僚向け勉強会 / Git運用の話</p>
+    </section>
+
+    <!-- 2. 前提 -->
+    <section>
+      <h2>まず前提: 小規模ならシンプルでOK</h2>
+      <p>個人開発や小規模Webサービスでは、こんな運用でも十分成立することが多い。</p>
+      <div class="ascii lg"><span class="c-main">main</span> に merge  →  deploy</div>
+      <p class="muted">特に問題は起きないし、これで回る。</p>
+      <p>ただ、<span class="accent">Enterprise向け開発</span>になると事情がかなり変わってくる。</p>
+    </section>
+
+    <!-- 3. Enterpriseだと事情が変わる -->
+    <section>
+      <h2>Enterpriseになると要件が増える</h2>
+      <p>例えば、こういう要件が出てくる。</p>
+      <ul>
+        <li><span class="accent">顧客承認</span>が必要</li>
+        <li><span class="accent">staging環境での検証</span>が必要</li>
+        <li>本番環境への<span class="accent">権限を制限</span>したい</li>
+        <li><span class="accent">rollback可能</span>にしたい</li>
+        <li><span class="accent">監査ログ</span>を残したい</li>
+      </ul>
+      <p>すると、単純なbranch運用だけでは整理しきれなくなってくる。</p>
+    </section>
+
+    <!-- 4. つかみ: よく起きる問題 -->
+    <section>
+      <h2>整理しきれないと、こうなる</h2>
+      <ul>
+        <li><span class="danger">「この修正、本番に入ってたっけ？」</span></li>
+        <li>QA中にコードが変わる</li>
+        <li>rollback が怖い</li>
+        <li>branch が増殖する</li>
+      </ul>
+      <p class="muted">心当たり、ありませんか？ 今日はこのへんを整理する話。</p>
+    </section>
+
+    <!-- 5. 今日話すこと -->
+    <section>
+      <h2>今日話すこと</h2>
+      <p>実際にEnterprise向け案件で検討した運用をもとに、3つを整理します。</p>
+      <ul>
+        <li><span class="num-badge">1</span> なぜ <span class="accent">Repository</span> を分けるのか</li>
+        <li><span class="num-badge">2</span> <span class="accent">branch</span> をどう役割分離するのか</li>
+        <li><span class="num-badge">3</span> <span class="accent">release</span> をどう管理するのか</li>
+      </ul>
+    </section>
+
+    <!-- 6. 目次 -->
+    <section>
+      <h2>目次</h2>
+      <ol class="toc-list">
+        <li>なぜEnterpriseではRepositoryを分けるのか</li>
+        <li>Repository境界 = 昇格境界</li>
+        <li>今回の構成</li>
+        <li>よく起きる問題</li>
+        <li>提案する運用</li>
+        <li>各branchの役割</li>
+        <li>開発フロー（feature → dev → main）</li>
+        <li>Tag運用</li>
+        <li>本番Repositoryへの昇格</li>
+        <li>Code Freeze の考え方</li>
+        <li>避けたいこと</li>
+        <li>この運用のメリット</li>
+      </ol>
+    </section>
+
+    <!-- 7. なぜ分けるのか -->
+    <section>
+      <h2>なぜEnterpriseではRepositoryを分けるのか</h2>
+      <p class="lead">最初に重要なのは、<span class="accent">「本番保護」がかなり重要</span>になるという点。</p>
+      <ul>
+        <li>小規模開発では <span class="pill">main = production</span> でも成立することがある</li>
+        <li>でもEnterprise案件（顧客環境 / 金融系 / 大企業 / 閉域環境）では…</li>
+        <li><span class="danger">開発者が直接本番へ触れない</span> ようにしたいケースが珍しくない</li>
+      </ul>
+      <p>その結果として、<span class="accent">Repository自体を分離する構成</span>が採用されることがある。</p>
+    </section>
+
+    <!-- 8. Repository分離の俯瞰 -->
+    <section>
+      <h2>Repository分離の構成（俯瞰）</h2>
+      <div class="ascii lg"><span class="c-main">開発Repository</span>
+       │
+       ▼
+<span class="c-prodrepo">本番Repository</span></div>
+      <p>Repository を跨ぐところが、品質・承認のチェックポイントになる。</p>
+    </section>
+
+    <!-- 9. Repository境界 = 昇格境界 -->
+    <section>
+      <h2>Repository境界 = 昇格境界</h2>
+      <div class="big-quote">branch管理 より「昇格管理」を重視する</div>
+      <div class="cols" style="margin-top: 18px;">
+        <div>
+          <div class="ascii"><span class="c-feat">feature/*</span>
+   │
+   ▼
+<span class="c-main">dev</span>
+   │
+   ▼
+<span class="c-main">開発repo/main</span>
+   │
+   ▼
+<span class="c-prodrepo">本番repo/staging</span>
+   │
+   ▼
+<span class="c-staging">production</span></div>
+        </div>
+        <div style="padding-top: 10px;">
+          <p>Repository を跨ぐごとに、</p>
+          <ul>
+            <li>品質</li>
+            <li>安定性</li>
+            <li>承認レベル</li>
+          </ul>
+          <p>を上げていく構造。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. 視点の転換 -->
+    <section class="slide-center">
+      <h2>視点を変える</h2>
+      <div class="big-quote" style="text-align:left; max-width: 820px; margin: 0 auto 16px;">
+        「どの branch を使うか」<br>
+        <span class="muted" style="font-weight:400;">よりも</span><br>
+        <span class="accent">「どのコードを、どの環境へ昇格させるか」</span>
+      </div>
+      <p>を管理することが重要になる。</p>
+    </section>
+
+    <!-- 11. 今回の構成 -->
+    <section>
+      <h2>今回の構成</h2>
+      <div class="cols">
+        <div class="card main">
+          <span class="repo-label dev">開発 REPOSITORY</span>
+          <ul style="margin-left:1em;">
+            <li><code>dev</code> → 開発環境</li>
+            <li><code>main</code> → 次段階へ受け渡し</li>
+          </ul>
+        </div>
+        <div class="card staging">
+          <span class="repo-label prod">本番 REPOSITORY</span>
+          <ul style="margin-left:1em;">
+            <li><code>staging</code> → 本番前検証</li>
+            <li><code>main</code> → production</li>
+          </ul>
+        </div>
+      </div>
+      <p style="margin-top:16px;">この構成自体、Enterprise開発としてはかなり合理的。</p>
+    </section>
+
+    <!-- 12. 構成のメリット概観 -->
+    <section>
+      <h2>この構成のメリット</h2>
+      <div class="cols">
+        <div class="card"><h3>開発と本番の責務分離</h3>どこで何を担保するかが分かれる</div>
+        <div class="card"><h3>権限制御</h3>本番Repoへの書き込みを絞れる</div>
+      </div>
+      <div class="cols" style="margin-top:16px;">
+        <div class="card"><h3>監査対応</h3>誰が何を昇格させたか残る</div>
+        <div class="card"><h3>本番保護</h3>事故が本番に直行しにくい</div>
+      </div>
+    </section>
+
+    <!-- 13. 問題1 -->
+    <section>
+      <h2>よく起きる問題 ①「本番に入ってたっけ？」</h2>
+      <p>複数環境・複数Repository構成では、</p>
+      <div class="ascii lg">どの commit が本番なのか…？</div>
+      <ul>
+        <li>を追跡しづらくなる</li>
+        <li>特に <span class="danger">tag運用が曖昧</span> だと、かなり起きやすい</li>
+      </ul>
+    </section>
+
+    <!-- 14. 問題2 -->
+    <section>
+      <h2>よく起きる問題 ② QA中に dev が変化する</h2>
+      <p>例えば QA 中に、別 feature が merge されると…</p>
+      <div class="ascii lg"><span class="c-feat">別feature</span> が merge
+        ↓
+昨日は OK だったのに、今日は落ちる</div>
+      <p>原因は <span class="danger">QA対象が固定されていない</span> こと。</p>
+    </section>
+
+    <!-- 15. 問題3 -->
+    <section>
+      <h2>よく起きる問題 ③ main の役割が曖昧</h2>
+      <p><code>main</code> が…</p>
+      <ul>
+        <li>release branch なのか</li>
+        <li>staging 用なのか</li>
+        <li>単なる mirror なのか</li>
+      </ul>
+      <p>が曖昧になると、<span class="danger">チーム内の認識がズレる</span>。</p>
+    </section>
+
+    <!-- 16. 提案する運用 全体像 -->
+    <section>
+      <h2>提案する運用（全体像）</h2>
+      <div class="cols">
+        <div>
+          <span class="repo-label dev">開発 REPOSITORY</span>
+          <div class="ascii"><span class="c-feat">feature/*</span>
+   │
+   ▼
+<span class="c-main">dev</span>
+   │
+   ▼
+<span class="c-main">main</span>  <span class="c-cmt"># = Release Candidate</span></div>
+        </div>
+        <div>
+          <span class="repo-label prod">本番 REPOSITORY</span>
+          <div class="ascii"><span class="c-prodrepo">staging</span>
+   │
+   ▼
+<span class="c-staging">main</span>  <span class="c-cmt"># = production</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 17. 各branchの役割 -->
+    <section>
+      <h2>各 branch の役割</h2>
+      <div class="cols">
+        <div class="card main">
+          <h3><code>feature/*</code></h3>個別開発用 branch
+        </div>
+        <div class="card main">
+          <h3><code>dev</code></h3>開発統合 branch。日常開発を集約する場所
+        </div>
+        <div class="card rc">
+          <h3>開発repo/<code>main</code></h3><span class="accent">Release Candidate</span>。次段階へ渡せる品質を持つ
+        </div>
+      </div>
+      <div class="cols" style="margin-top:14px;">
+        <div class="card staging">
+          <h3>本番repo/<code>staging</code></h3>本番前検証環境
+        </div>
+        <div class="card staging">
+          <h3>本番repo/<code>main</code></h3>production
+        </div>
+        <div style="flex:1;"></div>
+      </div>
+      <p style="margin-top:14px;">ポイント: <span class="accent">開発repoの main を「Release Candidate」として扱う</span></p>
+    </section>
+
+    <!-- 18. 開発フロー1 -->
+    <section>
+      <h2>開発フロー ① feature は dev から切る</h2>
+      <pre><code class="bash" data-trim>
+git checkout dev
+git pull
+git checkout -b feature/add-search-filter
+      </code></pre>
+      <p>日常開発はすべて <code>dev</code> を起点にする。</p>
+    </section>
+
+    <!-- 19. 開発フロー2 -->
+    <section>
+      <h2>開発フロー ② feature → dev</h2>
+      <p>各 feature は <code>dev</code> へ統合する。</p>
+      <div class="ascii lg"><span class="c-feat">feature/*</span>
+   │
+   ▼
+<span class="c-main">dev</span></div>
+      <p>ここでは、開発QA / 動作確認 / 軽い検証 などを行う。</p>
+    </section>
+
+    <!-- 20. 開発フロー3 -->
+    <section>
+      <h2>開発フロー ③ dev → main（= Release Candidate）</h2>
+      <p>release したいタイミングで、<code>dev → main</code> へ PR を作成する。</p>
+      <div class="ascii lg"><span class="c-main">dev</span>
+   │
+   ▼
+<span class="c-main">main</span>  <span class="c-cmt"># Release Candidate</span></div>
+      <p><code>main</code> は「次段階へ渡せる品質」 = <span class="ok">QA済</span> / <span class="ok">deploy可能</span> / <span class="ok">rollback可能</span> な状態を維持する。</p>
+    </section>
+
+    <!-- 21. Tag運用 -->
+    <section>
+      <h2>Tag 運用はかなり重要</h2>
+      <p>main へ昇格した commit には tag を付与する。</p>
+      <pre><code class="bash" data-trim>
+git checkout main
+git tag v1.4.0-rc1
+git push origin v1.4.0-rc1
+      </code></pre>
+      <p><span class="accent">tag は branch ではなく「commit」に付く</span>。
+        <span class="tag rc">v1.4.0-rc1</span> = 「この commit が release candidate」という意味。</p>
+      <p class="muted">rollback / traceability / 監査対応 で、これがかなり効いてくる。</p>
+    </section>
+
+    <!-- 22. 本番Repositoryへの昇格 -->
+    <section>
+      <h2>本番Repositoryへの昇格</h2>
+      <p>開発repo/main の内容を <span class="c-prodrepo" style="color:#c2410c;font-weight:700;">本番repo/staging</span> へ受け渡す。</p>
+      <p>このとき、こういう PR 名にすると分かりやすい：</p>
+      <div class="ascii lg">Promote v1.4.0-rc1</div>
+      <ul>
+        <li>その後 regression test / infra確認 / 顧客確認</li>
+        <li>問題なければ <code>staging → main</code> へ昇格し、本番反映</li>
+      </ul>
+      <div class="ascii"><span class="c-prodrepo">staging</span>
+   │
+   ▼
+<span class="c-staging">main</span>  <span class="c-cmt"># production</span></div>
+    </section>
+
+    <!-- 23. Code Freeze -->
+    <section>
+      <h2>Code Freeze の考え方</h2>
+      <p>Enterprise案件では「Code Freeze」という言葉が出てくる。ただ、重要なのは…</p>
+      <p><span class="danger">開発全体を止めること</span> ではなく、本質は <span class="accent">「release対象を固定すること」</span>。</p>
+      <div class="ascii lg"><span class="c-main">dev</span>   =  開発継続
+<span class="c-main">main</span>  =  release固定</div>
+      <p>これで、QA中に dev が変化しても影響を受けにくくなる。</p>
+    </section>
+
+    <!-- 24. 避けたいこと -->
+    <section>
+      <h2>避けたいこと: 本番Repoだけを修正する</h2>
+      <div class="ascii lg"><span class="c-staging">本番repo</span> だけ修正  ←  これはNG</div>
+      <p>これをやると…</p>
+      <ul>
+        <li><span class="danger">差分追跡が困難</span></li>
+        <li><span class="danger">同期漏れ</span></li>
+        <li><span class="danger">rollback困難</span></li>
+      </ul>
+      <div class="big-quote">理想は「修正は必ず開発repoで行い、昇格させる」</div>
+    </section>
+
+    <!-- 25. メリットまとめ -->
+    <section>
+      <h2>この運用のメリット</h2>
+      <div class="cols">
+        <div class="card ok"><h3>Release対象が明確</h3><span class="tag rc">v1.4.0-rc1</span> のように追跡できる</div>
+        <div class="card ok"><h3>QAが安定する</h3>QA対象が固定される</div>
+      </div>
+      <div class="cols" style="margin-top:16px;">
+        <div class="card ok"><h3>rollbackしやすい</h3>tag 単位で戻せる</div>
+        <div class="card ok"><h3>traceability が向上</h3>どの commit が staging / production へ昇格したか追える</div>
+      </div>
+    </section>
+
+    <!-- 26. まとめ -->
+    <section class="slide-center" data-background-color="#0f172a" data-background-transition="zoom">
+      <h2 style="color:#fff;">最後に</h2>
+      <p style="color:#cbd5e1; font-size:1.1em;">Enterprise向けGit運用は、<span class="muted">branchを増やせば解決</span>ではない。<br>重要なのは <span class="accent" style="color:#60a5fa;">「どのRepositoryが何を責務に持つか」「どのbranchがどの品質を持つか」</span>。</p>
+      <div style="margin:1em auto; max-width:560px;">
+        <div class="ascii lg" style="text-align:left;"><span class="c-main">dev</span>   =  開発統合
+<span class="c-rel">main</span>  =  Release Candidate
+<span class="c-rel">tag</span>   =  Release Identifier</div>
+      </div>
+      <p style="color:#cbd5e1;">「誰が、どのコードを、どこへ昇格させたのか」を追跡できることが、Enterpriseでは非常に重要。</p>
+      <p style="color:#fff; font-size:1.2em; margin-top:.8em;"><span class="ok" style="color:#34d399;">branch管理より「昇格管理」で考える</span></p>
+    </section>
+
+    <!-- 27. Q&A -->
+    <section class="slide-center" data-background-color="#ffffff">
+      <h2>おわり / Q&amp;A</h2>
+      <p class="muted">議論したいポイントあればどうぞ 🙌</p>
+      <p class="footnote">PDF化したいときは <code>index.html?print-pdf</code> をブラウザで開いて印刷 → PDF保存</p>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+<script>
+  const deck = new Reveal({
+    hash: true,
+    slideNumber: 'c/t',
+    transition: 'slide',
+    width: 1280,
+    height: 760,
+    margin: 0.06,
+    pdfSeparateFragments: false,
+    pdfMaxPagesPerSlide: 1,
+    plugins: [RevealHighlight, RevealNotes]
+  });
+  deck.initialize();
+</script>
+</body>
+</html>
